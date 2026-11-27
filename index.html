@@ -138,6 +138,12 @@ footer { border-top: 1px solid var(--line); padding: 15px 0 22px; color: var(--m
 }
 .hero h1 { max-width: calc(100% - 205px); font-size: clamp(28px, 4vw, 42px); line-height: 1.18; text-wrap: balance }
 @media (max-width: 680px) { .hero h1 { max-width: 100%; font-size: clamp(25px, 7vw, 38px) } }
+.platform-rules { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 12px; margin-top: 14px }
+.platform-rules section { padding: 13px 15px; border: 1px solid var(--line); border-radius: 10px; min-width: 0 }
+.platform-rules ul { margin: 7px 0 0; padding-left: 19px; font-size: 14px; color: var(--muted) }
+.platform-rules li + li { margin-top: 5px }
+.platform-rules code { overflow-wrap: anywhere }
+@media (max-width: 680px) { .platform-rules { grid-template-columns: minmax(0, 1fr) } }
 </style>
 </head>
 <body>
@@ -204,17 +210,36 @@ footer { border-top: 1px solid var(--line); padding: 15px 0 22px; color: var(--m
 </ol>
 <div class="table-wrap"><table><thead><tr><th>原始 px</th><th>内容 dp</th><th>效果</th></tr></thead><tbody id="examples"></tbody></table></div>
 </div>
-<details><summary>计算公式与 Android 实现要点</summary>
+<details open class="implementation">
+<summary>计算公式与 Android / iOS 实现规则</summary>
 <pre><code>fit = min(1, 294 / W, 368 / H)
 minScale = max(128 / W, 128 / H)
 scale = max(fit, minScale)
 drawW = W × scale
 drawH = H × scale
-boxW = min(drawW, 294)
-boxH = min(drawH, 368)
+boxW = clamp(drawW, 128, 294)
+boxH = clamp(drawH, 128, 368)
 left = (boxW − drawW) / 2
 top = (boxH − drawH) / 2</code></pre>
-<p class="hint">W、H 是纠正方向后的源尺寸。以 1 源 px 对应 1 逻辑 dp 作为原始尺寸基准，原本在范围内的素材按原数值显示。极端宽高比的边界为 128 ÷ 368 和 294 ÷ 128，等于边界时完整显示。Android 可先确定内容容器，再以统一缩放和居中偏移绘制。边框、播放按钮、时长和发送时间独立叠加。</p>
+<p class="hint">W、H 为方向纠正后的源像素宽高。公式以源像素数值作为逻辑尺寸的计算起点，按宽高比等比缩放，超出内容框时只裁掉居中区域以外的部分。内容框宽 128–294、高 128–368，外框每边加 3。两端共用裁切位置，播放按钮、时长和发送时间独立叠加。</p>
+<div class="platform-rules">
+  <section aria-labelledby="android-rule-title">
+    <h3 id="android-rule-title">Android · dp</h3>
+    <ul>
+      <li>先根据公式确定内容框尺寸，宽 128–294 dp、高 128–368 dp。外框每边另加 3 dp。</li>
+      <li>框内居中等比绘制，裁掉越界部分。Compose 可用 <code>ContentScale.Crop</code> 和 <code>Alignment.Center</code>，在内容框上应用裁切或圆角。</li>
+      <li>计算过程保留小数，到像素布局阶段再按设备密度将 dp 换算为 px 并取整。</li>
+    </ul>
+  </section>
+  <section aria-labelledby="ios-rule-title">
+    <h3 id="ios-rule-title">iOS · pt</h3>
+    <ul>
+      <li>先根据同一公式确定内容框尺寸，宽 128–294 pt、高 128–368 pt。外框每边另加 3 pt。</li>
+      <li>框内居中等比绘制并裁切。SwiftUI 可用 <code>resizable()</code> 和 <code>scaledToFill()</code>，设置居中的内容框后再应用 <code>clipped()</code>。</li>
+      <li>布局用 pt 并保留小数。生成位图或做像素对齐时，再按当前屏幕倍率换算为 px。</li>
+    </ul>
+  </section>
+</div>
 </details>
 </section>
 <footer>402 宽设计基准 · 单张图片与单个视频封面</footer>
