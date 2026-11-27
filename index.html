@@ -1,0 +1,422 @@
+<!doctype html>
+<html lang="zh-CN">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<meta name="description" content="验证 Android 聊天缩略图的等比缩放、边界尺寸和中心裁切。">
+<title>Android 缩略图预览 · ZYMIX</title>
+<style>
+:root {
+  color-scheme: light;
+  --brand: #19C565;
+  --ink: #171b19;
+  --muted: #53615a;
+  --line: #e2e8e4;
+  --green: #07653a;
+  --mint: #e8f9ef;
+  --page: #f5f7f5;
+  --mono: ui-monospace, SFMono-Regular, Consolas, monospace;
+}
+* { box-sizing: border-box }
+body { margin: 0; background: var(--page); color: var(--ink); font: 16px/1.55 Manrope, "HarmonyOS Sans SC", "PingFang SC", "Microsoft YaHei", system-ui, sans-serif }
+button, input { font: inherit }
+button { cursor: pointer }
+a { color: var(--green) }
+:focus-visible { outline: 2px solid var(--green); outline-offset: 3px }
+header { background: #fff; border-bottom: 1px solid var(--line) }
+.nav, main { width: min(1120px, calc(100% - 48px)); margin: auto }
+.nav { min-height: 64px; display: flex; align-items: center; justify-content: space-between; gap: 16px }
+.brand { display: inline-flex; align-items: center; gap: 9px; font-weight: 850; letter-spacing: .09em }
+.brand::before { content: ""; width: 10px; height: 10px; border-radius: 3px; background: var(--brand); transform: rotate(-12deg) }
+.nav a { color: var(--ink); font-weight: 650; text-decoration: none; padding: 6px 0 }
+.nav a:hover { color: var(--green) }
+h1, h2, h3, p { margin: 0 }
+.hero { margin: 24px 0 18px; position: relative; isolation: isolate; overflow: hidden; display: grid; align-items: center; min-height: 208px; padding: 32px 40px; border-radius: 24px; background: #131d17; color: #fff }
+.hero::after { content: ""; position: absolute; z-index: -1; inset: 0; pointer-events: none; background: radial-gradient(ellipse at 92% 135%, #175734, transparent 56%) }
+h1 { font-size: clamp(30px, 5vw, 48px); letter-spacing: -.045em; line-height: 1.15 }
+h2 { font-size: 21px; line-height: 1.25; letter-spacing: -.025em }
+h3 { font-size: 16px }
+.hero p { margin-top: 11px; color: #c8d6ce; max-width: 57ch }
+.hero-graphic { position: absolute; z-index: -1; right: 52px; top: 50%; width: 185px; height: 112px; transform: translateY(-50%); border: 1px solid #61846e; border-radius: 16px; background: repeating-linear-gradient(135deg, #263d2f 0 1px, transparent 1px 9px) }
+.hero-graphic::before { content: ""; position: absolute; inset: -15px 49px; border: 2px solid var(--brand); border-radius: 12px; background: #19c5653d }
+.hero-graphic::after { content: ""; position: absolute; inset: 13px -15px; border: 1px dashed #a5d0b0; border-radius: 13px }
+.workspace { display: grid; grid-template-columns: minmax(290px, .87fr) minmax(0, 1.7fr); gap: 16px; align-items: start }
+.card { min-width: 0; padding: 22px; background: #fff; border: 1px solid var(--line); border-radius: 20px; box-shadow: 0 3px 12px #18251b05 }
+.fields { display: grid; grid-template-columns: 1fr 1fr; gap: 12px; margin: 16px 0 12px }
+label { display: block; font-size: 14px; color: var(--muted); font-weight: 650 }
+input[type=number] { width: 100%; min-height: 44px; margin-top: 5px; padding: 9px 10px; border-radius: 9px; border: 1px solid #c8d5cd; background: #fcfdfc; color: var(--ink); font-family: var(--mono) }
+input[type=number]:focus { border-color: var(--green) }
+.upload { display: flex; align-items: center; gap: 10px; flex-wrap: wrap }
+.upload label { padding: 9px 12px; border-radius: 9px; background: var(--brand); color: #081d10; cursor: pointer; font-weight: 750 }
+.upload label:hover { background: #28d673 }
+.upload label:focus-within { outline: 2px solid var(--green); outline-offset: 3px }
+.file-input { position: absolute; opacity: 0; width: 1px; height: 1px; overflow: hidden }
+.file-name { font-size: 13px; overflow-wrap: anywhere; color: var(--muted); flex: 1; min-width: 100px }
+.cases { border-top: 1px solid var(--line); margin-top: 20px; padding-top: 15px }
+.chips { display: grid; grid-template-columns: 1fr 1fr; gap: 7px; margin-top: 8px }
+.chips button { min-height: 42px; padding: 7px 9px; border: 1px solid var(--line); border-radius: 9px; background: #fff; text-align: left; color: var(--ink); font-size: 14px }
+.chips button small { display: block; color: var(--muted); font: 12px/1.35 var(--mono) }
+.chips button[aria-pressed=true] { border-color: var(--brand); background: var(--mint); color: var(--green); font-weight: 750 }
+.chips button:hover { border-color: var(--green) }
+.panel-head { display: flex; align-items: flex-start; justify-content: space-between; gap: 10px; flex-wrap: wrap }
+.result { padding: 4px 10px; border-radius: 999px; background: var(--mint); color: var(--green); font-size: 14px; font-weight: 750 }
+.result.crop { color: #783b13; background: #fff0df }
+.metrics { display: grid; grid-template-columns: 1fr 1fr; gap: 9px; margin: 14px 0 16px }
+.metric { min-width: 0; padding: 10px 13px; background: #f2f5f2; border-radius: 11px }
+.metric:first-child { background: var(--mint) }
+.metric span { display: block; color: var(--muted); font-size: 14px }
+.metric strong { white-space: nowrap; font: 750 clamp(16px, 2.2vw, 25px)/1.3 var(--mono) }
+.metric em { color: var(--muted); font-size: 13px; font-style: normal }
+.views { display: grid; grid-template-columns: 1fr 1fr; gap: 10px }
+.view { min-width: 0 }
+.view h3 { margin-bottom: 6px }
+.stage { position: relative; height: 272px; display: grid; place-items: center; overflow: hidden; border: 1px solid var(--line); border-radius: 12px; background: #f4f7f4 }
+canvas { display: block }
+.bubble { display: grid; place-items: center; overflow: hidden; background: #fff; border: 1px solid #bfcdc3; border-radius: 13px; box-shadow: 0 3px 10px #15382321 }
+.bubble canvas { border-radius: 9px }
+.caption, .hint { font-size: 14px; color: var(--muted); margin-top: 8px }
+.hint:empty { display: none }
+.calculation { display: grid; gap: 4px; margin-top: 14px; padding: 10px 13px; border: 1px solid var(--line); border-radius: 11px; font-size: 14px; overflow-wrap: anywhere }
+.calculation div + div { color: var(--muted) }
+.rules { margin: 16px 0 26px; scroll-margin-top: 14px }
+.rules .columns { display: grid; grid-template-columns: minmax(0, 1fr) minmax(0, 1fr); gap: 24px; margin-top: 15px }
+.steps { list-style: none; display: grid; gap: 8px; padding: 0; margin: 0 }
+.steps li { padding: 10px 13px; border: 1px solid var(--line); border-radius: 11px }
+.steps strong { display: block; margin-bottom: 3px }
+.steps span { display: block; color: var(--muted); font-size: 14px }
+.table-wrap { overflow-x: auto }
+table { width: 100%; border-collapse: collapse; font-size: 14px }
+th, td { border-bottom: 1px solid var(--line); padding: 7px 6px; text-align: left }
+th { color: var(--muted) }
+td:first-child, td:nth-child(2) { font-family: var(--mono); white-space: nowrap }
+code { font-family: var(--mono) }
+details { border-top: 1px solid var(--line); margin-top: 18px; padding-top: 12px }
+summary { cursor: pointer; font-weight: 700 }
+pre { background: #131d17; color: #e7f7eb; padding: 14px; border-radius: 10px; overflow: auto; font-size: 13px }
+footer { border-top: 1px solid var(--line); padding: 15px 0 22px; color: var(--muted); font-size: 14px }
+[hidden] { display: none !important }
+@media (max-width: 860px) {
+  .workspace, .rules .columns { grid-template-columns: 1fr }
+  .hero { padding: 25px 28px; min-height: 165px }
+  .hero p { max-width: 37ch }
+  .hero-graphic { right: 32px; transform: translateY(-50%) scale(.82) }
+}
+@media (max-width: 680px) { .hero-graphic { display: none } }
+@media (max-width: 475px) {
+  .nav, main { width: calc(100% - 24px) }
+  .nav { min-height: 54px }
+  .hero { padding: 22px 17px; margin-top: 13px; border-radius: 16px }
+  .card { padding: 12px; border-radius: 15px }
+  .stage { height: 198px }
+  .nav a, .view h3 { font-size: 14px }
+  .metric { padding: 7px }
+  .metric em, .caption { font-size: 12px }
+}
+
+.steps li {
+  display: grid;
+  grid-template-columns: 112px minmax(0, 1fr);
+  gap: 13px;
+  align-items: center;
+  padding: 10px;
+}
+.rule-art {
+  width: 100%;
+  height: auto;
+  display: block;
+  border-radius: 8px;
+  background: linear-gradient(145deg, #131d17, #17402a);
+}
+.rule-art .guide { fill: none; stroke: #a5c8b1; stroke-dasharray: 3 2; }
+.rule-art .region { fill: rgba(25, 197, 101, .23); stroke: var(--brand); stroke-width: 1.3; }
+.rule-art .neutral { fill: none; stroke: #678e76; }
+.rule-art .shade { fill: url(#rule-hatch); }
+.rule-art .marker { fill: none; stroke: #b9e9c9; stroke-width: 1; }
+.rule-copy { min-width: 0; }
+@media (max-width: 440px) {
+  .steps li { grid-template-columns: 82px minmax(0, 1fr); gap: 9px; }
+}
+</style>
+</head>
+<body>
+<header><div class="nav"><div class="brand">ZYMIX</div><a href="#rules">开发规则</a></div></header>
+<main>
+<section class="hero"><h1>Android 缩略图预览</h1><p>根据原图宽高比等比缩放，满足尺寸限制就完整显示，超出显示框的部分居中裁切。</p><div class="hero-graphic" aria-hidden="true"></div></section>
+<div class="workspace">
+<section class="card" aria-labelledby="input-title">
+<h2 id="input-title">原图尺寸</h2>
+<div class="fields">
+<label for="width">宽度 · px<input id="width" type="number" min="1" max="1000000000" step="1" value="800" inputmode="numeric"></label>
+<label for="height">高度 · px<input id="height" type="number" min="1" max="1000000000" step="1" value="1840" inputmode="numeric"></label>
+</div>
+<div class="upload"><label for="file">选择本地图片<input class="file-input" type="file" id="file" accept="image/*"></label><span class="file-name" id="filename">图片在浏览器本地处理</span></div>
+<p class="hint" id="hint" role="status"></p>
+<div class="cases"><h3>用例</h3><div class="chips" id="cases"></div></div>
+</section>
+<section class="card" aria-labelledby="preview-title">
+<div class="panel-head"><h2 id="preview-title">显示结果</h2><span class="result" id="status" role="status"></span></div>
+<div id="figures">
+<div class="metrics">
+<div class="metric"><span>媒体内容</span><strong id="content-size"></strong> <em>dp</em></div>
+<div class="metric"><span>含外框 · 每边 +3</span><strong id="outer-size"></strong> <em>dp</em></div>
+</div>
+<div class="views">
+<div class="view"><h3 id="source-label">原画面</h3><div class="stage" id="source-stage"><canvas id="source" role="img" aria-label="原画面与保留范围"></canvas></div><p class="caption" id="source-caption"></p></div>
+<div class="view"><h3>聊天缩略图</h3><div class="stage" id="target-stage"><div class="bubble" id="bubble"><canvas id="target" role="img" aria-label="聊天缩略图"></canvas></div></div><p class="caption" id="target-caption"></p></div>
+</div>
+<div class="calculation" id="calculation"></div>
+</div>
+<p id="empty" hidden>请输入有效的正整数宽高，或选择一张本地图片。</p>
+</section>
+</div>
+<section class="card rules" id="rules">
+<h2>开发规则</h2>
+<div class="columns">
+<ol class="steps">
+<li>
+  <svg class="rule-art" viewBox="0 0 112 84" role="img" aria-label="竖图等比缩小后完整放入虚线边界，左右留有空间">
+    <rect class="guide" x="28" y="8" width="56" height="68" rx="8"/>
+    <rect class="region" x="41" y="9" width="30" height="66" rx="5"/>
+    <path class="marker" d="M49 61V23m-3 4 3-4 3 4m-6 30 3 4 3-4M63 23v38m-3-34 3-4 3 4m-6 30 3 4 3-4" opacity=".62"/>
+  </svg>
+  <div class="rule-copy"><strong>按原图比例适配上限</strong><span>按纠正方向后的宽高等比缩放至 294 × 368 dp 内。缩放后若为 160 × 368 dp，两边都达到 128 dp，完整显示。</span></div>
+</li>
+<li>
+  <svg class="rule-art" viewBox="0 0 112 84" role="img" aria-label="极宽图的虚线为原画面边界，绿色框保留居中区域，两侧斜线区域被裁掉">
+    <defs><pattern id="rule-hatch" width="6" height="6" patternUnits="userSpaceOnUse" patternTransform="rotate(38)"><path d="M0 0V6" stroke="#80a78d" stroke-opacity=".56"/></pattern></defs>
+    <rect class="guide" x="9" y="29" width="94" height="26" rx="5"/>
+    <path class="shade" d="M12 30h16v24H12zM84 30h16v24H84z"/>
+    <rect class="region" x="28" y="29" width="56" height="26" rx="4"/>
+    <path class="marker" d="M28 24v-4m56 4v-4M28 60v4m56-4v4" opacity=".75"/>
+  </svg>
+  <div class="rule-copy"><strong>补足短边，再裁超出部分</strong><span>任一边不足 128 dp 时，等比放大至短边达到 128 dp。超宽居中裁左右，超高居中裁上下，小正方形放大到 128 × 128 dp。</span></div>
+</li>
+<li>
+  <svg class="rule-art" viewBox="0 0 112 84" role="img" aria-label="绿色实线是缩略图内容，外侧虚线是另计的外框">
+    <rect class="guide" x="24" y="10" width="64" height="64" rx="11"/>
+    <rect class="region" x="31" y="17" width="50" height="50" rx="7"/>
+    <path class="marker" d="M24 42h7m50 0h7M56 10v7m0 50v7" />
+  </svg>
+  <div class="rule-copy"><strong>内容与外框分别计算</strong><span>外框每边另加 3 dp，单张图片和单个视频封面共用规则。计算保留小数，提交布局时按 Android 密度换算并取整。</span></div>
+</li>
+</ol>
+<div class="table-wrap"><table><thead><tr><th>原始 px</th><th>内容 dp</th><th>效果</th></tr></thead><tbody id="examples"></tbody></table></div>
+</div>
+<details><summary>计算公式与 Android 实现要点</summary>
+<pre><code>fit = min(1, 294 / W, 368 / H)
+minScale = max(128 / W, 128 / H)
+scale = max(fit, minScale)
+drawW = W × scale
+drawH = H × scale
+boxW = min(drawW, 294)
+boxH = min(drawH, 368)
+left = (boxW − drawW) / 2
+top = (boxH − drawH) / 2</code></pre>
+<p class="hint">W、H 是纠正方向后的源尺寸。以 1 源 px 对应 1 逻辑 dp 作为原始尺寸基准，原本在范围内的素材按原数值显示。极端宽高比的边界为 128 ÷ 368 和 294 ÷ 128，等于边界时完整显示。Android 可先确定内容容器，再以统一缩放和居中偏移绘制。边框、播放按钮、时长和发送时间独立叠加。</p>
+</details>
+</section>
+<footer>402 宽设计基准 · 单张图片与单个视频封面</footer>
+</main>
+<script id="sizing">
+const LIMIT = { min: 128, maxW: 294, maxH: 368, inset: 3 };
+function measure(width, height) {
+  const { min, maxW, maxH, inset } = LIMIT;
+  const fit = Math.min(1, maxW / width, maxH / height);
+  const scale = Math.max(fit, min / width, min / height);
+  const drawW = width * scale;
+  const drawH = height * scale;
+  const boxW = Math.min(maxW, Math.max(min, drawW));
+  const boxH = Math.min(maxH, Math.max(min, drawH));
+  const crop = width * min > height * maxW ? '左右裁切'
+    : height * min > width * maxH ? '上下裁切' : '';
+  return { fit, scale, drawW, drawH, boxW, boxH, crop,
+    outerW: boxW + inset * 2, outerH: boxH + inset * 2 };
+}
+</script>
+<script>
+const get = (id) => document.getElementById(id);
+const presets = [
+  ['录屏示例', 800, 1840], ['正方形', 1024, 1024], ['横向矩形', 1600, 900],
+  ['竖向矩形', 900, 1600], ['极宽图片', 2400, 400], ['极高图片', 300, 1800],
+  ['极小正方形', 48, 48], ['普通小图', 180, 160],
+  ['极宽临界', 294, 128], ['极高临界', 128, 368]
+];
+const fmt = new Intl.NumberFormat('en-US', {useGrouping:false, maximumFractionDigits:2});
+const size = (w, h) => fmt.format(w) + ' × ' + fmt.format(h);
+const percentage = (n) => fmt.format(n * 100) + '%';
+let photo = null;
+let photoLoad = 0;
+const set = (id, value) => { get(id).textContent = value; };
+
+for (const [name,w,h] of presets) {
+  const button = document.createElement('button');
+  button.type = 'button';
+  button.textContent = name;
+  const dimensions = document.createElement('small');
+  dimensions.textContent = size(w,h);
+  button.append(dimensions);
+  button.dataset.width = w;
+  button.dataset.height = h;
+  button.onclick = () => {
+    resetPhoto();
+    get('width').value = w;
+    get('height').value = h;
+    update();
+  };
+  get('cases').append(button);
+  const m = measure(w,h);
+  const row = get('examples').insertRow();
+  for (const value of [size(w,h), size(m.boxW,m.boxH), m.crop || (m.scale > 1 ? '放大完整显示' : '完整显示')]) {
+    row.insertCell().textContent = value;
+  }
+}
+function resetPhoto() {
+  photoLoad++;
+  photo = null;
+  get('file').value = '';
+  set('filename','图片在浏览器本地处理');
+  set('hint','');
+}
+for (const id of ['width','height']) {
+  get(id).addEventListener('input',() => { resetPhoto(); update(); });
+}
+get('file').addEventListener('change', () => {
+  const file = get('file').files[0];
+  if (!file) return;
+  const request = ++photoLoad;
+  const url = URL.createObjectURL(file);
+  const img = new Image();
+  img.onload = () => {
+    URL.revokeObjectURL(url);
+    if (request !== photoLoad) return;
+    photo = img;
+    get('width').value = img.naturalWidth;
+    get('height').value = img.naturalHeight;
+    set('filename',file.name);
+    set('hint','');
+    update();
+  };
+  img.onerror = () => {
+    URL.revokeObjectURL(url);
+    if (request !== photoLoad) return;
+    resetPhoto();
+    update();
+    set('hint','此图片无法解码，请尝试 PNG、JPEG 或 WebP。');
+  };
+  img.src = url;
+});
+
+function drawing(id, w, h) {
+  const canvas = get(id);
+  const density = window.devicePixelRatio || 1;
+  canvas.style.width = w + 'px';
+  canvas.style.height = h + 'px';
+  canvas.width = Math.max(1, Math.round(w * density));
+  canvas.height = Math.max(1, Math.round(h * density));
+  const ctx = canvas.getContext('2d');
+  ctx.setTransform(canvas.width / w, 0, 0, canvas.height / h, 0, 0);
+  return ctx;
+}
+function paint(ctx, x, y, w, h) {
+  if (photo) {
+    ctx.drawImage(photo,x,y,w,h);
+    return;
+  }
+  ctx.save();
+  ctx.translate(x, y);
+  ctx.fillStyle = '#e3f4e9';
+  ctx.fillRect(0, 0, w, h);
+  ctx.strokeStyle = '#29835a';
+  ctx.lineWidth = 1.25;
+  ctx.lineCap = 'round';
+  ctx.lineJoin = 'round';
+
+  ctx.beginPath();
+  ctx.moveTo(0, h * .77);
+  ctx.lineTo(w * .32, h * .47);
+  ctx.lineTo(w * .54, h * .68);
+  ctx.lineTo(w * .71, h * .56);
+  ctx.lineTo(w, h * .83);
+  ctx.stroke();
+
+  const sunRadius = Math.min(w, h) * .055;
+  ctx.beginPath();
+  ctx.arc(w * .66, h * .32, sunRadius, 0, Math.PI * 2);
+  ctx.stroke();
+
+  ctx.strokeStyle = '#92baa1';
+  ctx.lineWidth = 1;
+  if (w > 1 && h > 1) ctx.strokeRect(.5, .5, w - 1, h - 1);
+  ctx.restore();
+}
+function drawPreviews(w,h,m) {
+  const sourceStage = get('source-stage');
+  const sourceScale = Math.min((sourceStage.clientWidth-24)/w,(sourceStage.clientHeight-24)/h);
+  const sw = w * sourceScale;
+  const sh = h * sourceScale;
+  const src = drawing('source',sw,sh);
+  paint(src,0,0,sw,sh);
+  if (m.crop) {
+    const visibleW = Math.min(sw,sw * m.boxW / m.drawW);
+    const visibleH = Math.min(sh,sh * m.boxH / m.drawH);
+    const x = (sw-visibleW)/2;
+    const y = (sh-visibleH)/2;
+    src.fillStyle = 'rgba(17,40,26,.38)';
+    src.fillRect(0,0,x,sh);
+    src.fillRect(x+visibleW,0,x,sh);
+    src.fillRect(x,0,visibleW,y);
+    src.fillRect(x,y+visibleH,visibleW,y);
+    src.strokeStyle = '#19C565';
+    src.lineWidth = 1.5;
+    src.strokeRect(x+.75,y+.75,Math.max(0,visibleW-1.5),Math.max(0,visibleH-1.5));
+  }
+
+  const targetStage = get('target-stage');
+  const previewScale = Math.min(1,(targetStage.clientWidth-24)/m.outerW,(targetStage.clientHeight-24)/m.outerH);
+  const tw = m.boxW * previewScale;
+  const th = m.boxH * previewScale;
+  const dw = m.drawW * previewScale;
+  const dh = m.drawH * previewScale;
+  const bubble = get('bubble');
+  bubble.style.width = m.outerW * previewScale + 'px';
+  bubble.style.height = m.outerH * previewScale + 'px';
+  const dst = drawing('target',tw,th);
+  paint(dst,(tw-dw)/2,(th-dh)/2,dw,dh);
+  set('target-caption','展示比例 ' + percentage(previewScale) + ' · 尺寸见上方');
+}
+function update() {
+  const w = get('width').valueAsNumber;
+  const h = get('height').valueAsNumber;
+  for (const button of get('cases').children) {
+    button.setAttribute('aria-pressed', String(!photo && w === +button.dataset.width && h === +button.dataset.height));
+  }
+  const valid = get('width').validity.valid && get('height').validity.valid && Number.isInteger(w) && Number.isInteger(h);
+  get('figures').hidden = !valid;
+  get('empty').hidden = valid;
+  get('status').hidden = !valid;
+  if (!valid) return;
+  const m = measure(w,h);
+  get('status').classList.toggle('crop',!!m.crop);
+  set('status',m.crop || (m.scale > 1 ? '放大后完整显示' : '完整显示'));
+  set('content-size',size(m.boxW,m.boxH));
+  set('outer-size',size(m.outerW,m.outerH));
+  set('source-label',photo ? '原图' : '原画面示意');
+  set('source-caption',m.crop ? '暗色区域会被裁掉' : '保留完整画面');
+  const fitW = w * m.fit;
+  const fitH = h * m.fit;
+  const first = document.createElement('div');
+  const second = document.createElement('div');
+  first.textContent = '原图宽高比 ' + fmt.format(w/h) + '　·　按上限适配 ' + size(fitW,fitH) + ' dp';
+  second.textContent = m.crop
+    ? '等比放大至 ' + size(m.drawW,m.drawH) + ' dp，超出内容框的部分居中裁切。'
+    : m.scale > m.fit
+      ? '补足最小尺寸后为 ' + size(m.drawW,m.drawH) + ' dp，完整显示。'
+      : '适配后宽高均 ≥ 128 dp，完整显示。';
+  get('calculation').replaceChildren(first,second);
+  drawPreviews(w,h,m);
+}
+window.addEventListener('resize',update);
+update();
+</script>
+</body>
+</html>
