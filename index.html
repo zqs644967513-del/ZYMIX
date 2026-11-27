@@ -4,7 +4,7 @@
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
 <meta name="description" content="验证 Android 聊天缩略图的等比缩放、边界尺寸和中心裁切。">
-<title>Android 缩略图预览 · ZYMIX</title>
+<title>聊天页单张图片与视频缩略图预览 · ZYMIX</title>
 <style>
 :root {
   color-scheme: light;
@@ -136,12 +136,14 @@ footer { border-top: 1px solid var(--line); padding: 15px 0 22px; color: var(--m
 @media (max-width: 440px) {
   .steps li { grid-template-columns: 82px minmax(0, 1fr); gap: 9px; }
 }
+.hero h1 { max-width: calc(100% - 205px); font-size: clamp(28px, 4vw, 42px); line-height: 1.18; text-wrap: balance }
+@media (max-width: 680px) { .hero h1 { max-width: 100%; font-size: clamp(25px, 7vw, 38px) } }
 </style>
 </head>
 <body>
 <header><div class="nav"><div class="brand">ZYMIX</div><a href="#rules">开发规则</a></div></header>
 <main>
-<section class="hero"><h1>Android 缩略图预览</h1><p>根据原图宽高比等比缩放，满足尺寸限制就完整显示，超出显示框的部分居中裁切。</p><div class="hero-graphic" aria-hidden="true"></div></section>
+<section class="hero"><h1>聊天页单张图片与视频缩略图预览</h1><p>根据原图宽高比等比缩放，满足尺寸限制就完整显示，超出显示框的部分居中裁切。</p><div class="hero-graphic" aria-hidden="true"></div></section>
 <div class="workspace">
 <section class="card" aria-labelledby="input-title">
 <h2 id="input-title">原图尺寸</h2>
